@@ -373,17 +373,21 @@ function setSt(id,st){const s=S.sales.find(x=>x.id==id);s.st=st;if(st=='making')
 /* ===== สลิป / เอกสารแคนวาส ===== */
 const imgCache={};
 function loadImg(src){return new Promise(res=>{if(!src)return res(null);if(imgCache[src])return res(imgCache[src]);const i=new Image();i.onload=()=>{imgCache[src]=i;res(i)};i.onerror=()=>res(null);i.src=src})}
-function wrapT(x,t,max){const out=[];let l='';for(const ch of String(t==null?'':t)){if(ch=='\n'){out.push(l);l='';continue}const n=l+ch;if(l&&x.measureText(n).width>max&&!/[ัิ-ฺ็-๎]/.test(ch)){out.push(l);l=ch}else l=n}out.push(l);return out}
+function slipFont(){return document.fonts&&document.fonts.ready||Promise.resolve()}
+const SEG=(()=>{try{return new Intl.Segmenter('th',{granularity:'word'})}catch(e){return null}})();
+function wrapT(x,t,max){const out=[];String(t==null?'':t).split('\n').forEach(par=>{const toks=SEG?[...SEG.segment(par)].map(s=>s.segment):par.split(/(?<=\s)/);let l='';
+const push=w=>{const n=l+w;if(!l||x.measureText(n).width<=max){l=n;return}out.push(l.trimEnd());l=w.trimStart();if(x.measureText(l).width>max){let p='';for(const ch of l){if(p&&x.measureText(p+ch).width>max&&!/[ัิ-ฺ็-๎]/.test(ch)){out.push(p);p=ch}else p+=ch}l=p}};
+toks.forEach(push);out.push(l.trimEnd())});return out}
 const FONT='"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif';
-async function mkDoc(fn){const st=S.set,W=st.paper==80?576:384,pad=18,fs=W>400?22:19,c=document.createElement('canvas');c.width=W;c.height=6000;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,6000);x.fillStyle='#000';x.textBaseline='top';
-const h={x,W,pad,fs,y:14};
-h.line=(t,size,bold,al)=>{x.font=(bold?'bold ':'')+size+'px '+FONT;x.textAlign=al||'center';wrapT(x,t,W-2*pad-(al=='left'?10:0)).forEach(l=>{x.fillText(l,al=='left'?pad+10:W/2,h.y);h.y+=Math.round(size*1.45)})};
-h.row=(l,r,size,bold)=>{x.font=(bold?'bold ':'')+size+'px '+FONT;const rw=x.measureText(r).width,ls=wrapT(x,l,W-2*pad-rw-12);x.textAlign='left';x.fillText(ls[0],pad,h.y);x.textAlign='right';x.fillText(r,W-pad,h.y);h.y+=Math.round(size*1.45);ls.slice(1).forEach(t=>{x.textAlign='left';x.fillText(t,pad,h.y);h.y+=Math.round(size*1.45)})};
+async function mkDoc(fn){await slipFont();const st=S.set,W=st.paper==80?576:384,pad=18,fs=W>400?22:19,c=document.createElement('canvas');c.width=W;c.height=6000;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,6000);x.fillStyle='#000';x.textBaseline='alphabetic';
+const h={x,W,pad,fs,y:14},BL=z=>h.y+Math.round(z*1.12),LH=z=>Math.round(z*1.5);
+h.line=(t,size,bold,al,ind)=>{x.font=(bold?'bold ':'')+size+'px '+FONT;x.textAlign=al||'center';const lx=al=='left'?pad+(ind==null?0:ind):al=='right'?W-pad:W/2;wrapT(x,t,W-2*pad-(al=='left'?(ind||0):0)).forEach(l=>{x.fillText(l,lx,BL(size));h.y+=LH(size)})};
+h.row=(l,r,size,bold,ind)=>{x.font=(bold?'bold ':'')+size+'px '+FONT;const lx=pad+(ind||0),rw=x.measureText(r).width,ls=wrapT(x,l,W-pad-lx-rw-14);x.textAlign='left';x.fillText(ls[0],lx,BL(size));x.textAlign='right';x.fillText(r,W-pad,BL(size));h.y+=LH(size);ls.slice(1).forEach(t=>{x.textAlign='left';x.fillText(t,lx,BL(size));h.y+=LH(size)})};
 h.dash=()=>{h.y+=4;for(let i=pad;i<W-pad;i+=8)x.fillRect(i,h.y,4,2);h.y+=14};
 h.img=(im,w)=>{const ih=w*im.height/im.width;x.fillStyle='#fff';x.fillRect((W-w)/2-6,h.y-6,w+12,ih+12);x.drawImage(im,(W-w)/2,h.y,w,ih);x.fillStyle='#000';h.y+=ih+14};
 h.head=async(art)=>{const st=S.set;if(st.art&&art){const k=3,aw=50*k;drawArt(x,genArt(art.seed),Math.round((W-aw)/2),h.y,k);h.y+=aw+12}
 const lg=st.logo?await loadImg(LOGO):null;if(lg){const lh=56,lw=lg.width*lh/lg.height;x.drawImage(lg,(W-lw)/2,h.y,lw,lh);h.y+=lh+8}
-h.line(st.name||'',fs+8,true);(st.addr||'').split('\n').forEach(t=>{if(t.trim())h.line(t,fs-3)});if(st.phone)h.line('โทร '+st.phone,fs-3);if(st.tax)h.line('เลขประจำตัวผู้เสียภาษี '+st.tax+(st.vat?' สาขา '+(st.branch||'00000'):''),fs-3)};
+h.line(st.name||'',fs+8,true);(st.addr||'').split('\n').forEach(t=>{if(t.trim())h.line(t,fs-3)});if(st.phone)h.line('โทร '+st.phone,fs-3);if(st.tax){h.line('เลขประจำตัวผู้เสียภาษี',fs-3);h.line(st.tax+(st.vat?'  สาขา '+(st.branch||'00000'):''),fs-3)}};
 await fn(h);h.y+=18;const out=document.createElement('canvas');out.width=W;out.height=Math.min(h.y,6000);out.getContext('2d').drawImage(c,0,0);return out}
 const PAYN={cash:'เงินสด',transfer:'โอน/QR',platform:'แพลตฟอร์ม'};
 async function slipCanvas(s){const st=S.set,vat=st.vat&&!s.unpaid;
@@ -393,7 +397,7 @@ else if(st.qr&&(st.qrMode=='all'||(st.qrMode=='bill'&&s.unpaid)))qr=await loadIm
 return mkDoc(async h=>{const{fs}=h;await h.head(s.art);h.dash();
 if(s.unpaid)h.line('ใบแจ้งยอด (ยังไม่ชำระเงิน)',fs,true);else if(vat)h.line('ใบกำกับภาษีอย่างย่อ',fs,true);
 h.row('บิล #'+billNo(s),dtm(s.t),fs-2);if(s.q)h.row('คิวที่','#'+s.q,fs+4,true);if(s.by&&!s.unpaid)h.line('พนักงาน: '+s.by,fs-4,false,'left');
-h.dash();s.items.forEach(i=>{h.row(i.name+' x'+i.qty,F(i.unit*i.qty),fs);if(i.opt)h.line(i.opt,fs-5,false,'left')});h.dash();
+h.dash();s.items.forEach(i=>{h.row(i.name,F(i.unit*i.qty),fs);if(i.qty>1)h.line(i.qty+' × '+F(i.unit),fs-4,false,'left',16);if(i.opt)h.line('• '+i.opt,fs-4,false,'left',16)});h.dash();
 if(s.promo)h.row('โปรฯ '+s.promo.n,'-'+F(s.promo.a),fs-2);if(s.man)h.row('ส่วนลด','-'+F(s.man),fs-2);if(s.red)h.row('ใช้แต้มแลกส่วนลด','-'+F(s.red),fs-2);
 if(!s.promo&&!s.man&&!s.red&&s.disc)h.row('ส่วนลด','-'+F(s.disc),fs);
 h.row(s.unpaid?'ยอดที่ต้องชำระ':'รวมสุทธิ',F(s.total),fs+6,true);
@@ -546,7 +550,7 @@ try{const j=await gCall(body);if(!j.ok)throw new Error(j.err||'ไม่สำ�
 catch(e){S.gerr=String(e&&e.message||e).slice(0,120);gQuiet=1;try{save()}finally{gQuiet=0}if(manual)toast('ส่งไม่สำเร็จ: '+S.gerr+' (จะลองใหม่เมื่อมีเน็ต)');return false}finally{gBusy=false}}
 function gMark(){S.gbak=1;S.gexp=1;save();gFlush(false)}
 setInterval(()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)},300000);addEventListener('online',()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)});
-const APPV='2026.11.29-e';
+const APPV='2026.11.29-f';
 async function appUpdate(){if(!/^https?:/.test(location.protocol))return toast('ใช้ได้เฉพาะแอปที่เปิดจากลิงก์เว็บ (เว็บ GitHub Pages)');if(navigator.onLine===false)return toast('ไม่มีอินเทอร์เน็ต');toast('กำลังตรวจสอบเวอร์ชัน...');
 try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('โหลดไม่ได้');const t=await r.text(),m=t.match(/const APPV='([^']+)'/);if(!m)throw new Error('อ่านเวอร์ชันไม่ได้');
 if(m[1]==APPV)return toast('เป็นเวอร์ชันล่าสุดแล้ว ('+APPV+')');
