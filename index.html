@@ -521,7 +521,7 @@ audit('ยกเลิกบิล','#'+billNo(s)+' '+F(s.total)+' ('+why+')');r
 function voidM(id){ownerOnly(who=>{const s=S.sales.find(x=>x.id==id);modal(`<h3>ยกเลิกบิล #${billNo(s)}?</h3><p class="mu">ระบบจะคืนวัตถุดิบเข้าสต๊อกและไม่นับยอดบิลนี้ ยกเว้นเลือก "ของเสีย" (ไม่คืนสต๊อก)</p><div class="g"><small>เหตุผล</small><select id="vr"><option>ลูกค้าเปลี่ยนใจ</option><option>กดผิด/ออกบิลผิด</option><option>ทำเมนูผิด/ของเสีย</option><option>อื่น ๆ</option></select></div><div class="row"><button class="btn2" onclick="xm()">ไม่ยกเลิก</button><button class="btn" onclick="doVoid('${id}','${E(who)}')">ยกเลิกบิล</button></div>`)})}
 function doVoid(id,who){voidSale(id,$('vr').value,who);save();xm();render()}
 /* ===== จอบาร์ ===== */
-function vBar(){const act=S.sales.filter(s=>!s.void&&!s.sample&&s.st!='done').sort((a,b)=>a.t-b.t),done=S.sales.filter(s=>!s.void&&!s.sample&&s.st=='done').slice(-6).reverse(),sla=S.set.sla||5;
+function vBar(){const act=S.sales.filter(s=>!s.void&&!s.sample&&s.st!='done').sort((a,b)=>a.t-b.t),done=S.sales.filter(s=>!s.void&&!s.sample&&!s.imp&&s.st=='done').slice(-6).reverse(),sla=S.set.sla||5;
 const card=s=>{const mins=Math.floor((Date.now()-s.t)/60000),late=mins>=sla&&s.st!='making'||mins>=sla*2;return`<div class="oc ${late?'late':''}" style="--c:var(${s.st=='making'?'--yl':'--bl'})"><div class="ln"><span class="qn">คิว ${s.q}</span><span><span class="tag ${s.st=='making'?'y':'b'}">${s.st=='making'?'กำลังทำ':'รอทำ'}</span> <small style="display:inline">${s.ch=='store'?'หน้าร้าน':s.ch=='grab'?'Grab':'LINE MAN'} · ${mins} นาที</small></span></div>${s.items.map(i=>`<div class="ln"><div><b>${i.qty}× ${E(i.name)}</b><small>${E(i.opt)}</small></div></div>`).join('')}<div class="row">${s.st!='making'?`<button class="btn2" onclick="setSt('${s.id}','making')">เริ่มทำ</button>`:''}<button class="btn" onclick="setSt('${s.id}','done')">เสร็จแล้ว</button></div></div>`};
 return`<div class="card"><h3>ออเดอร์ที่ต้องทำ (${act.length})</h3>${act.length?`<div class="ocs">${act.map(card).join('')}</div>`:'<p class="mu">ไม่มีออเดอร์ค้าง ออเดอร์ใหม่จากหน้าขายและเดลิเวอรีจะขึ้นที่นี่</p>'}</div><div class="card"><h3>เสร็จล่าสุด</h3>${done.map(s=>`<div class="ln"><span>คิว ${s.q} <small style="display:inline">${s.items.map(i=>i.qty+'× '+E(i.name)).join(', ')}</small></span><button class="sm" onclick="setSt('${s.id}','new')">ย้อนกลับ</button></div>`).join('')||'<p class="mu">ยังไม่มี</p>'}</div>`}
 function setSt(id,st){const s=S.sales.find(x=>x.id==id);s.st=st;if(st=='making')s.st1=Date.now();if(st=='done')s.st2=Date.now();save();render()}
@@ -664,7 +664,7 @@ window.CafePOS={registerAdapter:(n,a)=>{adapters[n]=a},receiveExternalOrder,buil
 function testExt(ch){const m=S.menu.find(x=>x.on);if(!m)return;if(!S.shift)return toast('เปิดรอบขายก่อน');m.x=m.x||{};if(!m.x[ch])m.x[ch]='TEST-'+ch;const r=receiveExternalOrder(ch,{extId:'t'+Date.now(),items:[{code:m.x[ch],qty:1}]});toast(r.ok?'รับออเดอร์ทดสอบแล้ว (ดูที่แท็บจอบาร์)':'ไม่สำเร็จ: '+r.reason)}
 /* ===== วิเคราะห์เพิ่มเติม ===== */
 function vAna(){const base=vAna0();if(!S.sales.some(s=>!s.void&&!s.sample)&&!S.sales.some(s=>s.sample))return base;const since=Date.now()-range*864e5,ok=S.sales.filter(s=>!s.void&&s.t>=since);if(!ok.length)return base;
-const hr=new Array(24).fill(0);ok.forEach(s=>{hr[new Date(s.t).getHours()]+=s.total});const mx=Math.max(...hr,1),pk=hr.indexOf(mx);
+const hr=new Array(24).fill(0);ok.forEach(s=>{if(!s.imp)hr[new Date(s.t).getHours()]+=s.total});const mx=Math.max(...hr,1),pk=hr.indexOf(mx);
 const svg=`<svg viewBox="0 0 600 120" width="100%" role="img" aria-label="ยอดขายรายชั่วโมง">${hr.map((v,i)=>`<rect x="${i*25+2}" y="${95-v/mx*85}" width="21" height="${v/mx*85}" rx="3" fill="${i==pk?'#f5c26b':'#b8d4f5'}"><title>${i}:00 ${F(v)}</title></rect><text x="${i*25+12}" y="112" fill="#9aa1a9" font-size="9" text-anchor="middle">${i}</text>`).join('')}</svg>`;
 const rev=ok.reduce((a,s)=>a+s.total,0),lab=S.shifts.filter(s=>s.t0>=since).reduce((a,s)=>a+(s.lab||0),0),wd=new Date(Date.now()+864e5).getDay(),same=[];
 for(let w=1;w<=4;w++){const d0=new Date();d0.setDate(d0.getDate()+1-7*w);const k=dkey(d0);same.push(S.sales.filter(s=>!s.void&&dkey(s.t)==k).reduce((a,s)=>a+s.total,0))}
@@ -684,7 +684,7 @@ return`<div class="card"><div class="ln"><h3 style="margin:0">บัญชีป
 <div class="stats"><div><small>รายรับ (${m.bills} บิล)</small><b>${F(m.rev)}</b></div><div><small>ต้นทุนวัตถุดิบ (ตามสูตร)</small><b>${F(m.cogs)}</b></div>${m.gp?`<div><small>ค่าคอมดีลิเวอรี</small><b>${F(m.gp)}</b></div>`:''}<div><small>รายจ่ายอื่น</small><b>${F(m.oth)}</b></div><div><small>ค่าจ้างพนักงาน</small><b>${F(m.wage)}</b></div><div><small>เบิกจากลิ้นชัก (รอบขาย)</small><b>${F(m.dr)}</b></div></div>
 <div class="ln"><b>กำไรสุทธิโดยประมาณ</b><b class="big" style="margin:0;color:var(${m.net>=0?'--gt':'--rd'})">${F(m.net)}</b></div><div class="ln"><span class="mu">เงินที่เจ้าของเบิกไปใช้ (ไม่นับเป็นรายจ่าย)</span><span>${F(m.draw)}</span></div>
 <p class="mu">ต้นทุนวัตถุดิบคิดจากสูตรอยู่แล้ว <b>ไม่ต้องบันทึกค่าซื้อวัตถุดิบซ้ำ</b> เป็นตัวเลขประมาณการสำหรับดูแนวโน้ม ไม่ใช่งบการเงินหรือข้อมูลภาษี ให้ผู้ทำบัญชีตรวจก่อนใช้ยื่นภาษี</p>
-<div class="row" style="justify-content:flex-start"><button class="btn" onclick="entM('exp')">+ รายจ่าย</button><button class="btn2" onclick="entM('wage')">+ จ่ายค่าจ้าง</button><button class="btn2" onclick="entM('draw')">+ เจ้าของเบิกเงิน</button><button class="btn2" onclick="recM()">รายจ่ายประจำเดือน</button><button class="btn2" onclick="acctCsv()">คัดลอก CSV</button></div></div>
+<div class="row" style="justify-content:flex-start"><button class="btn" onclick="entM('exp')">+ รายจ่าย</button><button class="btn2" onclick="entM('wage')">+ จ่ายค่าจ้าง</button><button class="btn2" onclick="entM('draw')">+ เจ้าของเบิกเงิน</button><button class="btn2" onclick="impM()">+ ยอดขายย้อนหลัง</button><button class="btn2" onclick="recM()">รายจ่ายประจำเดือน</button><button class="btn2" onclick="acctCsv()">คัดลอก CSV</button></div></div>
 ${cats.length?`<div class="card"><h3>รายจ่ายแยกหมวด</h3>${cats.map(([c,v])=>`<div class="ln"><span style="width:140px">${E(c)}</span><div style="flex:1">${bar(v,mx)}</div><span>${F(v)}</span></div>`).join('')}</div>`:''}
 <div class="card"><h3>รายการในเดือนนี้</h3>${m.ex.slice().sort((a,b)=>a.d<b.d?1:-1).map(e=>`<div class="ln"><div><b>${e.kind=='wage'?'ค่าจ้าง: '+E(e.who):e.kind=='draw'?'เจ้าของเบิกเงิน':E(e.cat)}</b><small>${E(e.d)}${e.note?' · '+E(e.note):''}${e.by?' · โดย '+E(e.by):''}</small></div><div><b>${F(e.amt)}</b><button class="sm" onclick="entDel('${e.id}')">ลบ</button></div></div>`).join('')||'<p class="mu">ยังไม่มีรายการ</p>'}</div>`}
 function entM(kind,pre){const T={exp:'เพิ่มรายจ่าย',wage:'จ่ายค่าจ้างพนักงาน',draw:'เจ้าของเบิกเงินไปใช้'}[kind],p=pre||{};
@@ -703,6 +703,26 @@ function acctCsv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',r=
 function firstSetup(){$('lk').innerHTML='<div class="ov" style="z-index:40;background:var(--bg)"><div class="box"><h3>ยินดีต้อนรับ ตั้งรหัส PIN เจ้าของ</h3><p class="mu">PIN นี้ใช้เข้าเมนูบัญชี ตั้งค่า และยกเลิกบิล พนักงานจะเข้าไม่ได้ เปลี่ยนภายหลังได้ที่ ตั้งค่า → ผู้ใช้/PIN</p><small>ชื่อเจ้าของ</small><input id="fn" value="เจ้าของ"><small>PIN ตัวเลข 4–6 หลัก</small><input id="f1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><small>พิมพ์ PIN อีกครั้ง</small><input id="f2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" onkeydown="if(event.key==\'Enter\')firstSave()"><p class="mu">โปรดจำ PIN ไว้ ถ้าลืม ต้องล้างข้อมูลเบราว์เซอร์ซึ่งข้อมูลร้านจะหายด้วย ควรสำรองข้อมูลไว้เสมอ</p><div class="row"><button class="btn2" onclick="firstSkip()">ไว้ทีหลัง</button><button class="btn" onclick="firstSave()">ตั้ง PIN</button></div></div></div>'}
 function firstSave(){const p=$('f1').value;if(!/^\d{4,6}$/.test(p))return toast('PIN ต้องเป็นตัวเลข 4–6 หลัก');if(p!=$('f2').value)return toast('PIN สองครั้งไม่ตรงกัน');const u={id:'u'+Date.now(),n:$('fn').value.trim()||'เจ้าของ',role:'owner',ph:pinH(p)};S.users=[u];S.setupDone=1;ME=u;audit('ตั้ง PIN เจ้าของครั้งแรก');save();$('lk').innerHTML='';render();toast('ตั้ง PIN แล้ว')}
 function firstSkip(){S.setupDone=1;save();$('lk').innerHTML='';toast('ตั้ง PIN ภายหลังได้ที่ ตั้งค่า → ผู้ใช้/PIN')}
+
+/* ===== ยอดขายย้อนหลัง: ยอดที่ขายก่อนใช้ POS หรือรับโอนเข้าบัญชีแต่ไม่ได้คีย์ (ไม่ตัดสต๊อก ไม่เข้ารอบขาย) ===== */
+const salesAll=()=>r2(S.sales.filter(s=>!s.void&&!s.sample).reduce((a,s)=>a+s.total,0));
+function impM(){ownerOnly(()=>{const imp=S.sales.filter(s=>s.imp&&!s.void).sort((a,b)=>b.t-a.t);
+modal(`<h3>เพิ่มยอดขายย้อนหลัง</h3><p class="mu">ใช้กับยอดที่ขายไปแล้วแต่ไม่ได้คีย์ใน POS เช่น ยอดโอนเข้าบัญชีร้าน · ไม่ตัดสต๊อก ไม่เข้ารอบขาย</p>
+<div class="ln"><span>ยอดขายในระบบตอนนี้ (ทั้งหมด)</span><b>${F(salesAll())}</b></div>
+<div class="chips" style="margin:8px 0"><button class="chip on" id="im_a" onclick="IMODE='add';this.classList.add('on');$('im_t').classList.remove('on');impPv()">ยอดที่ใส่ = ยอดเพิ่ม</button><button class="chip" id="im_t" onclick="IMODE='tot';this.classList.add('on');$('im_a').classList.remove('on');impPv()">ยอดที่ใส่ = ยอดรวมทั้งหมด</button></div>
+<div class="g"><small>จำนวนเงิน (บาท)</small><input id="im_v" type="number" inputmode="decimal" step="0.01" min="0" placeholder="เช่น 5974.25" oninput="impPv()"></div>
+<div class="row"><div class="g" style="flex:1"><small>วันที่ขาย</small><input id="im_d" type="date" value="${dkey(Date.now())}"></div><div class="g" style="flex:1"><small>รับเงินทาง</small><select id="im_p"><option value="transfer">โอน/QR</option><option value="cash">เงินสด</option></select></div></div>
+<div class="g"><small>หมายเหตุ</small><input id="im_n" placeholder="เช่น ยอดเข้า Make by KBank ก่อนใช้ POS"></div>
+<div class="big" id="im_pv" style="font-size:17px"></div>
+${imp.length?`<p class="mu" style="margin-top:10px">ที่บันทึกไว้แล้ว</p>${imp.map(s=>`<div class="ln"><span>${dkey(s.t)} · ${E(s.note||'ยอดย้อนหลัง')}</span><span><b>${F(s.total)}</b> <button class="sm" onclick="impDel('${s.id}')">ลบ</button></span></div>`).join('')}`:''}
+<div class="row"><button class="btn2" onclick="xm()">ยกเลิก</button><button class="btn" onclick="impSave()">บันทึก</button></div>`);IMODE='add'})}
+let IMODE='add';
+function impAmt(){const v=r2(+$('im_v').value||0);return IMODE=='tot'?r2(v-salesAll()):v}
+function impPv(){const e=$('im_pv'),v=+$('im_v').value||0,a=impAmt();if(!v){e.textContent='';return}e.innerHTML=a>0?`จะเพิ่มยอดขาย <b>${F(a)}</b>`:`<span style="color:var(--rd)">${IMODE=='tot'?'ยอดรวมที่ใส่ไม่มากกว่ายอดในระบบ ไม่ต้องเพิ่ม':'ใส่จำนวนเงินมากกว่า 0'}</span>`}
+function impSave(){const a=impAmt();if(!(a>0))return toast(IMODE=='tot'?'ยอดรวมต้องมากกว่ายอดในระบบ':'ใส่จำนวนเงิน');const d=$('im_d').value||dkey(Date.now()),t=new Date(d+'T12:00:00').getTime(),note=$('im_n').value.trim(),pay=$('im_p').value;
+S.sales.push({id:'imp'+Date.now(),no:'ย้อนหลัง',q:0,t,ch:'store',items:[],sub:a,promo:null,man:0,red:0,disc:0,total:a,tip:0,due:a,pay,paid:a,change:0,void:false,use:{},cost:0,gp:0,vat:S.set.vat?r2(a*7/107):0,shift:null,ext:null,sample:false,st:'done',by:ME?ME.n:'',member:null,imp:1,note});
+audit('เพิ่มยอดขายย้อนหลัง',F(a)+' '+d+(note?' '+note:''));save();xm();render();toast('เพิ่มยอดขาย '+F(a)+' แล้ว')}
+function impDel(id){const s=S.sales.find(x=>x.id==id);if(!s||!confirm('ลบยอดย้อนหลัง '+F(s.total)+'?'))return;s.void=true;s.voidWhy='ลบยอดขายย้อนหลัง';audit('ลบยอดขายย้อนหลัง',F(s.total));save();xm();render();toast('ลบแล้ว')}
 
 /* ===== สำรองข้อมูล: อีเมล/ไฟล์ + สำเนา IndexedDB + ขอพื้นที่ถาวร ===== */
 const IDB={open(){return new Promise((ok,no)=>{try{const r=indexedDB.open('cafepos',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})},
@@ -732,7 +752,7 @@ function bakJSON(){const c=JSON.parse(JSON.stringify(S));if(c.set)delete c.set.g
 const gSalesRows=()=>S.sales.filter(s=>!s.sample&&(s.gs||0)<(s.void?2:1));
 const gShiftRows=()=>S.shifts.filter(r=>!r.g&&r.z);
 const gPending=()=>(S.gbak||gDirty?1:0)+gSalesRows().length+gShiftRows().length+(S.gexp?1:0);
-function gBill(s){return[s.id,billNo(s),dtm(s.t),s.ch,s.items.map(i=>i.name+' x'+i.qty).join(', '),s.sub,s.disc,s.total,s.tip||0,PAYN[s.pay]||s.pay,s.void?'ยกเลิก':'ปกติ',s.voidWhy||'']}
+function gBill(s){return[s.id,billNo(s),dtm(s.t),s.ch,(s.imp?'ยอดขายย้อนหลัง'+(s.note?': '+s.note:''):s.items.map(i=>i.name+' x'+i.qty).join(', ')),s.sub,s.disc,s.total,s.tip||0,PAYN[s.pay]||s.pay,s.void?'ยกเลิก':'ปกติ',s.voidWhy||'']}
 function gShift(r){const z=r.z;return['S'+r.t0,r.no,dtm(r.t0),dtm(r.t1),r.n,r.tot,r.exp,r.cnt,r2(r.cnt-r.exp),z.tip,z.lab||0,z.cash,z.tr,z.dl,z.disc,z.vat,z.cin,z.cout,z.vn]}
 let gBusy=false,gDirty=0,gQuiet=0,gT=null;
 /* ส่งขึ้น Google ทุกครั้งที่ข้อมูลเปลี่ยน (รอให้หยุดแก้ 8 วินาทีก่อนส่ง ไม่ต้องรอปิดรอบ) */
@@ -749,7 +769,7 @@ try{const j=await gCall(body);if(!j.ok)throw new Error(j.err||'ไม่สำ�
 catch(e){S.gerr=String(e&&e.message||e).slice(0,120);gQuiet=1;try{save()}finally{gQuiet=0}if(manual)toast('ส่งไม่สำเร็จ: '+S.gerr+' (จะลองใหม่เมื่อมีเน็ต)');return false}finally{gBusy=false}}
 function gMark(){S.gbak=1;S.gexp=1;save();gFlush(false)}
 setInterval(()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)},300000);addEventListener('online',()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)});
-const APPV='2026.11.29-q';
+const APPV='2026.11.29-r';
 async function appUpdate(){if(!/^https?:/.test(location.protocol))return toast('ใช้ได้เฉพาะแอปที่เปิดจากลิงก์เว็บ (เว็บ GitHub Pages)');if(navigator.onLine===false)return toast('ไม่มีอินเทอร์เน็ต');toast('กำลังตรวจสอบเวอร์ชัน...');
 try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('โหลดไม่ได้');const t=await r.text(),m=t.match(/const APPV='([^']+)'/);if(!m)throw new Error('อ่านเวอร์ชันไม่ได้');
 if(m[1]==APPV)return toast('เป็นเวอร์ชันล่าสุดแล้ว ('+APPV+')');
