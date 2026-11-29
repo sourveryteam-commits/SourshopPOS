@@ -146,6 +146,7 @@ s.stock.forEach(x=>{if(x.y==null)x.y=100;if(!Array.isArray(x.b))x.b=[];if(x.sup=
 if(!s.stock.some(x=>x.id=='s9'))s.stock.push({id:'s9',n:'วิปครีม',u:'ml',q:500,m:100,c:.12,y:100,b:[],sup:''});
 s.sales.forEach(x=>{if(x.st==null)x.st='done';if(x.tip==null)x.tip=0;if(x.man==null)x.man=x.disc||0;if(x.red==null)x.red=0;if(x.due==null)x.due=r2(x.total+(x.tip||0))});
 if(!s.promosInit){if(!s.promos.length)s.promos=PROMOS0();s.promosInit=1}
+if(!s.gv2){(s.sales||[]).forEach(x=>{x.gs=0});s.gexp=1;s.gv2=1}
 if(!Array.isArray(s.scats))s.scats=SG0.map(x=>({n:x[0],c:x[1]}));(s.stock||[]).forEach(x=>{if(!x.g)x.g=sgGuess(x.n);if(!s.scats.some(c=>c.n==x.g))s.scats.push({n:x.g,c:'--gy'})});
 if(!Array.isArray(s.cats)){s.cats=Object.keys(CAT0).map(n=>({n,c:CAT0[n]}));(s.menu||[]).forEach(m=>{if(m.c&&!s.cats.some(c=>c.n==m.c))s.cats.push({n:m.c,c:'--gy'})})}
 s.ver=3;return s}
@@ -752,7 +753,7 @@ function bakJSON(){const c=JSON.parse(JSON.stringify(S));if(c.set)delete c.set.g
 const gSalesRows=()=>S.sales.filter(s=>!s.sample&&(s.gs||0)<(s.void?2:1));
 const gShiftRows=()=>S.shifts.filter(r=>!r.g&&r.z);
 const gPending=()=>(S.gbak||gDirty?1:0)+gSalesRows().length+gShiftRows().length+(S.gexp?1:0);
-function gBill(s){return[s.id,billNo(s),dtm(s.t),s.ch,(s.imp?'ยอดขายย้อนหลัง'+(s.note?': '+s.note:''):s.items.map(i=>i.name+' x'+i.qty).join(', ')),s.sub,s.disc,s.total,s.tip||0,PAYN[s.pay]||s.pay,s.void?'ยกเลิก':'ปกติ',s.voidWhy||'']}
+function gBill(s){return[s.id,billNo(s),dtm(s.t),s.ch,(s.imp?'ยอดขายย้อนหลัง'+(s.note?': '+s.note:''):s.items.map(i=>i.name+' x'+i.qty).join(', ')),s.sub,s.disc,s.total,s.tip||0,PAYN[s.pay]||s.pay,s.void?'ยกเลิก':'ปกติ',s.voidWhy||'',dkey(s.t),r2(s.cost||0),r2(s.gp||0),r2(s.total-(s.cost||0)-(s.gp||0))]}
 function gShift(r){const z=r.z;return['S'+r.t0,r.no,dtm(r.t0),dtm(r.t1),r.n,r.tot,r.exp,r.cnt,r2(r.cnt-r.exp),z.tip,z.lab||0,z.cash,z.tr,z.dl,z.disc,z.vat,z.cin,z.cout,z.vn]}
 let gBusy=false,gDirty=0,gQuiet=0,gT=null;
 /* ส่งขึ้น Google ทุกครั้งที่ข้อมูลเปลี่ยน (รอให้หยุดแก้ 8 วินาทีก่อนส่ง ไม่ต้องรอปิดรอบ) */
@@ -769,7 +770,7 @@ try{const j=await gCall(body);if(!j.ok)throw new Error(j.err||'ไม่สำ�
 catch(e){S.gerr=String(e&&e.message||e).slice(0,120);gQuiet=1;try{save()}finally{gQuiet=0}if(manual)toast('ส่งไม่สำเร็จ: '+S.gerr+' (จะลองใหม่เมื่อมีเน็ต)');return false}finally{gBusy=false}}
 function gMark(){S.gbak=1;S.gexp=1;save();gFlush(false)}
 setInterval(()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)},300000);addEventListener('online',()=>{if(gOn()&&S.set.gAuto&&gPending())gFlush(false)});
-const APPV='2026.11.29-t';
+const APPV='2026.11.29-u';
 async function appUpdate(){if(!/^https?:/.test(location.protocol))return toast('ใช้ได้เฉพาะแอปที่เปิดจากลิงก์เว็บ (เว็บ GitHub Pages)');if(navigator.onLine===false)return toast('ไม่มีอินเทอร์เน็ต');toast('กำลังตรวจสอบเวอร์ชัน...');
 try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('โหลดไม่ได้');const t=await r.text(),m=t.match(/const APPV='([^']+)'/);if(!m)throw new Error('อ่านเวอร์ชันไม่ได้');
 if(m[1]==APPV)return toast('เป็นเวอร์ชันล่าสุดแล้ว ('+APPV+')');
