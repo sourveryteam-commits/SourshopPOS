@@ -1,5 +1,5 @@
 /* Service worker: เก็บแอปไว้ในเครื่อง เปิดได้แม้ไม่มีอินเทอร์เน็ต (เปลี่ยนเลขเวอร์ชันเมื่ออัปเดตไฟล์) */
-const V='cafepos-v30',FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
+const V='cafepos-v31',FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!='GET')return;
